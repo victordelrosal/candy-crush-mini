@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Candy Crush Mini — Play</title>
+<style>
+:root{--bg:#0b1020;--tile:#fff}
+body{margin:0;background:linear-gradient(180deg,#071026,#031023);font-family:system-ui,Segoe UI,Roboto;color:#fff;display:flex;flex-direction:column;align-items:center}
+#board{display:grid;gap:6px;margin:24px auto;background:rgba(255,255,255,0.03);padding:12px;border-radius:12px}
+.tile{width:56px;height:56px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;user-select:none;box-shadow:0 6px 16px rgba(0,0,0,0.4)}
+.header{display:flex;gap:12px;margin-top:18px}
+.btn{background:#5eead4;color:#06211a;padding:10px 14px;border-radius:8px;border:none;font-weight:700;cursor:pointer}
+.info{margin-top:8px;color:#9aa4b2}
+.footer{font-size:12px;color:#7d8a98;margin-bottom:24px}
+</style>
+</head>
+<body>
+<h1>Candy Crush Mini</h1>
+<div class="header">
+<button id="new" class="btn">New Game</button>
+<button id="shuffle" class="btn">Shuffle</button>
+<div class="info">Score: <span id="score">0</span></div>
+</div>
+<div id="board"></div>
+<div class="footer">Match 3 or more of the same color — swap adjacent tiles. Simple demo.</div>
+<script>
+const ROWS=8,COLS=8;const boardEl=document.getElementById('board');boardEl.style.gridTemplateColumns=`repeat(${COLS},56px)`;boardEl.style.width=(COLS*56 + (COLS-1)*6 + 24)+'px';
+const colors=['#ff6b6b','#ffd166','#6bcB77','#4d96ff','#c388ff','#ff8ab3'];
+let grid=[];let score=0;let selected=null;function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a}
+function makeBoard(){grid=[];for(let r=0;r<ROWS;r++){grid[r]=[];for(let c=0;c<COLS;c++){grid[r][c]={color:colors[rnd(0,colors.length-1)],el:null}}}removeInitialMatches();render();}
+function removeInitialMatches(){// ensure no initial matches
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){while(checkMatchAt(r,c)){grid[r][c].color=colors[rnd(0,colors.length-1)];}}}
+function render(){boardEl.innerHTML='';for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const t=document.createElement('div');t.className='tile';t.style.background=grid[r][c].color; t.dataset.r=r; t.dataset.c=c; t.addEventListener('click',onClick); grid[r][c].el=t; boardEl.appendChild(t);}document.getElementById('score').textContent=score}
+function onClick(e){const r=+this.dataset.r,c=+this.dataset.c; if(!selected){selected={r,c}; this.style.outline='3px solid rgba(255,255,255,0.25)';} else {const r0=selected.r,c0=selected.c; clearSelect(); if(Math.abs(r-r0)+Math.abs(c-c0)===1){swap(r0,c0,r,c); if(!resolveMatches()){swap(r0,c0,r,c);} } selected=null}}
+function clearSelect(){if(selected){const el=grid[selected.r][selected.c].el; if(el) el.style.outline='none'; selected=null}}
+function swap(r1,c1,r2,c2){const a=grid[r1][c1].color,b=grid[r2][c2].color; grid[r1][c1].color=b; grid[r2][c2].color=a; grid[r1][c1].el.style.background=b; grid[r2][c2].el.style.background=a}
+function checkMatchAt(r,c){const col=grid[r][c].color;let len=1;for(let i=c-1;i>=0;i--){if(grid[r][i].color===col)len++;else break;}for(let i=c+1;i<COLS;i++){if(grid[r][i].color===col)len++;else break;} if(len>=3) return true; len=1;for(let i=r-1;i>=0;i--){if(grid[i][c].color===col)len++;else break;} for(let i=r+1;i<ROWS;i++){if(grid[i][c].color===col)len++;else break;} return len>=3}
+function findAllMatches(){const remove=[];for(let r=0;r<ROWS;r++){let run=1;for(let c=1;c<COLS;c++){if(grid[r][c].color===grid[r][c-1].color){run++;} else {if(run>=3){for(let k=0;k<run;k++) remove.push([r,c-1-k]);} run=1;} } if(run>=3){for(let k=0;k<run;k++) remove.push([r,COLS-1-k]);}}for(let c=0;c<COLS;c++){let run=1;for(let r=1;r<ROWS;r++){if(grid[r][c].color===grid[r-1][c].color){run++;} else {if(run>=3){for(let k=0;k<run;k++) remove.push([r-1-k,c]);} run=1;} } if(run>=3){for(let k=0;k<run;k++) remove.push([ROWS-1-k,c]);}} return remove}
+function resolveMatches(){let removed=findAllMatches(); if(removed.length===0) return false; // remove duplicates
+const key= (a)=>a[0]+','+a[1]; const uniq={}; removed.forEach(p=>uniq[key(p)]=p); const uniqArr=Object.values(uniq);
+score+=uniqArr.length*10; // simple scoring
+// clear
+for(const [r,c] of uniqArr){grid[r][c].color=null; grid[r][c].el.style.transform='scale(0.2)'; grid[r][c].el.style.opacity='0.2'}
+setTimeout(()=>{gravity(); render(); setTimeout(()=>{ if(resolveMatches()){} },200)},250);
+return true}
+function gravity(){for(let c=0;c<COLS;c++){let write=ROWS-1; for(let r=ROWS-1;r>=0;r--){if(grid[r][c].color!==null){grid[write][c].color=grid[r][c].color; write--;}} for(let r=write;r>=0;r--){grid[r][c].color=colors[rnd(0,colors.length-1)];}}}
+function shuffleBoard(){const arr=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)arr.push(grid[r][c].color); // shuffle
+for(let i=arr.length-1;i>0;i--){const j=rnd(0,i);[arr[i],arr[j]]=[arr[j],arr[i]]}
+let k=0; for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){grid[r][c].color=arr[k++]} if(findAllMatches().length) shuffleBoard(); render();}
+// helpers
+function init(){score=0; selected=null; makeBoard();}
+// wire
+document.getElementById('new').addEventListener('click',init); document.getElementById('shuffle').addEventListener('click',shuffleBoard);
+init();
+</script>
+</body>
+</html>
